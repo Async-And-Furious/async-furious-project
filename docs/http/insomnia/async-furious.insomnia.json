@@ -884,7 +884,7 @@
       "method": "POST",
       "body": {
         "mimeType": "application/json",
-        "text": "{\"veiculoId\": \"{{veiculo_id}}\", \"clienteId\": \"{{cliente_id}}\", \"descricao\": \"Collection smoke order\"}"
+        "text": "{\"cliente\": {\"nome\": \"Matrix Smoke Customer\", \"email\": \"matrix-smoke@example.invalid\", \"telefone\": \"5555550100\", \"documento\": \"{{customer_cpf}}\", \"tipoDocumento\": \"CPF\"}, \"veiculo\": {\"placa\": \"MTRX378\", \"marca\": \"Toyota\", \"modelo\": \"Corolla\", \"ano\": 2022, \"cor\": \"Prata\"}, \"servicos\": [], \"pecas\": [], \"descricao\": \"Collection smoke order\"}"
       },
       "headers": [
         {

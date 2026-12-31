@@ -6,9 +6,9 @@ os.environ.setdefault("RUN_EMAIL", "matrix-" + os.environ.get("GITHUB_RUN_ID", "
 SAFE_UUID = "00000000-0000-0000-0000-000000000000"
 def value(name): return base if name == "base_url" else os.environ.get(name, "")
 def expand(text, safe_ids=False):
-    for key in ("base_url", "cliente_id", "veiculo_id", "servico_id", "peca_id", "ordem_id", "fornecedor_id", "pedido_fornecedor_id"):
+    for key in ("base_url", "cliente_id", "veiculo_id", "servico_id", "peca_id", "ordem_id", "fornecedor_id", "pedido_fornecedor_id", "customer_cpf"):
         replacement = value(key)
-        if key != "base_url" and safe_ids:
+        if key != "base_url" and key != "customer_cpf" and safe_ids:
             replacement = SAFE_UUID
         elif key != "base_url":
             replacement = os.environ.get(key.upper()) or value(key)
@@ -30,6 +30,12 @@ def call(method, url, token="", body=None, webhook_secret=""):
             return response.status, json.loads(raw) if raw else {}
     except urllib.error.HTTPError as error:
         return error.code, {}
+
+def should_skip(route_id, target):
+    return route_id == "route-031" and target.lower() == "prod"
+
+assert not should_skip("route-031", "hml")
+assert should_skip("route-031", "prod")
 
 def login(email_key, password_key, token):
     status, body = call("POST", base + "/api/v1/auth/login", token, {"email": value(email_key), "password": value(password_key)})
@@ -101,6 +107,10 @@ for item in items:
     if method == "DELETE": skipped += 1; continue
     route = by_identity.get((method, "/api/v1" + url.split("/api/v1", 1)[-1]))
     if route is None: raise RuntimeError("route is not classified")
+    if should_skip(route["id"], os.environ.get("TARGET", "")):
+        skipped += 1
+        print(f"{method} {url.split('/api/v1')[-1] or '/'} => skipped (smoke OS disabled in PROD)")
+        continue
     role = req.get("description", "Role: public").split("Role: ", 1)[-1].split(";", 1)[0]
     raw = req.get("body", {}).get("raw")
     safe_ids = method in {"POST", "PATCH"} and not url.endswith("/auth/login")
