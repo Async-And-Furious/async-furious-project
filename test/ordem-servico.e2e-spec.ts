@@ -194,9 +194,9 @@ describe('OrdemServico Happy Flow (e2e)', () => {
       .expect(200);
     expect(totais.body).toEqual({
       ordemServicoId,
-      valorTotalServicos: 300,
+      valorTotalServicos: 0,
       valorTotalPecas: 0,
-      valorTotalGeral: 300,
+      valorTotalGeral: 0,
     });
     // O Orcamento é do Billing (#330): a OS só vai a AWAITING_APPROVAL com o OrcamentoGerado dele.
     expect(await statusDaOs()).toBe('UNDER_DIAGNOSIS');

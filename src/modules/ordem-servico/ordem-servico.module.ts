@@ -309,10 +309,28 @@ import { CadastroModule } from '../cadastro/cadastro.module';
       provide: ListarServicosInsumosNaOsUseCase,
       useFactory: (
         osRepo: OrdemServicoRepository,
+        osServicoRepo: OsServicoRepository,
         osPecaRepo: OsPecaRepository,
+        servicoRepo: ServicoRepository,
+        pecaInsumoRepo: PecaInsumoRepository,
         barramento: IEmissorEventos
-      ) => new ListarServicosInsumosNaOsUseCase(osRepo, osPecaRepo, barramento),
-      inject: [OrdemServicoRepository, OsPecaRepository, EMISSOR_EVENTOS],
+      ) =>
+        new ListarServicosInsumosNaOsUseCase(
+          osRepo,
+          osServicoRepo,
+          osPecaRepo,
+          servicoRepo,
+          pecaInsumoRepo,
+          barramento
+        ),
+      inject: [
+        OrdemServicoRepository,
+        OsServicoRepository,
+        OsPecaRepository,
+        ServicoRepository,
+        PecaInsumoRepository,
+        EMISSOR_EVENTOS,
+      ],
     },
     {
       provide: AtualizarOrdemServicoUseCase,
