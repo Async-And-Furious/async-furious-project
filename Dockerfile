@@ -24,6 +24,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
 COPY src/ ./src/
 COPY prisma/ ./prisma/
 COPY scripts/seed.ts ./scripts/seed.ts
+COPY scripts/stable-seed-id.ts ./scripts/stable-seed-id.ts
 COPY nest-cli.json tsconfig.json tsconfig.build.json tsconfig.scripts.json ./
 
 # Generate Prisma client with the correct binary target (debian-openssl-3.0.x)
