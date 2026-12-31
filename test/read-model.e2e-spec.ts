@@ -186,11 +186,17 @@ describe('Read model de OS e Cliente (e2e)', () => {
     await eventos.emitAsync('DiagnosticoIniciado', new DiagnosticoIniciado(id));
     expect((await documentoOs(id))?.status).toBe('UNDER_DIAGNOSIS');
 
-    await server
+    const totais = await server
       .patch(`/ordens-servico/${id}/servicos-insumos`)
       .set('Authorization', `Bearer ${mecanico}`)
       .send({ valor_total_servicos: 150, valor_total_pecas: 0 })
       .expect(200);
+    expect(totais.body).toEqual({
+      ordemServicoId: id,
+      valorTotalServicos: 0,
+      valorTotalPecas: 0,
+      valorTotalGeral: 0,
+    });
     await eventos.emitAsync('OrcamentoGerado', new OrcamentoGerado(id, 'orc-e2e-rm'));
     expect((await documentoOs(id))?.status).toBe('AWAITING_APPROVAL');
 

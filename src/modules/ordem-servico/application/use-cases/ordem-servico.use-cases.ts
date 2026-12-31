@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js';
 import { EntityNotFoundException } from '../../../../shared/domain/exceptions/entity-not-found.exception';
 import { ConflitoException } from '../../../../shared/domain/exceptions/conflito.exception';
 import type { IEmissorEventos } from '../../../../shared/domain/interfaces/emissor-eventos.interface';
@@ -138,13 +139,16 @@ export interface TotaisOrcamentoCalculado {
 export class ListarServicosInsumosNaOsUseCase {
   constructor(
     private readonly ordemServicoRepository: IOrdemServicoRepository,
+    private readonly osServicoRepository: IOsServicoRepository,
     private readonly osPecaRepository: IOsPecaRepository,
+    private readonly servicoRepository: IServicoRepository,
+    private readonly pecaInsumoRepository: IPecaInsumoRepository,
     private readonly emissor: IEmissorEventos
   ) {}
 
   async execute(
     id: string,
-    data: {
+    _data: {
       valor_total_servicos: number;
       valor_total_pecas: number;
       pecas?: Array<{ id_peca: string; quantidade: number; preco_unitario: number }>;
@@ -153,11 +157,42 @@ export class ListarServicosInsumosNaOsUseCase {
     const os = await this.ordemServicoRepository.findOne(id);
     os.podeLancarServicosInsumos();
 
-    // Calcula (e valida) os totais antes de gravar OsPeca: valor inválido não deixa efeito colateral.
-    const totais = OrcamentoVo.create({
-      valor_total_servicos: data.valor_total_servicos,
-      valor_total_pecas: data.valor_total_pecas,
-    });
+    const servicos = await this.osServicoRepository.findByOrdemServicoId(id);
+    const pecas = await this.osPecaRepository.findByOrdemServicoId(id);
+    const servicosCalculados = await Promise.all(
+      servicos.map(async (item) => {
+        const preco = new Decimal(
+          (await this.servicoRepository.findOne(item.id_servico)).preco.toString()
+        );
+        const total = preco.times(item.quantidade);
+        return {
+          id_servico: item.id_servico,
+          quantidade: item.quantidade,
+          preco_unitario: preco.toNumber(),
+          valor_total: total.toNumber(),
+          total,
+        };
+      })
+    );
+    const pecasCalculadas = await Promise.all(
+      pecas.map(async (item) => {
+        const preco = new Decimal(
+          (await this.pecaInsumoRepository.findOne(item.id_peca)).preco.toString()
+        );
+        const total = preco.times(item.quantidade);
+        return {
+          id_peca: item.id_peca,
+          quantidade: item.quantidade,
+          preco_unitario: preco.toNumber(),
+          valor_total: total.toNumber(),
+          total,
+        };
+      })
+    );
+    const totais = OrcamentoVo.createFromItems(
+      servicosCalculados.map(({ total }) => total),
+      pecasCalculadas.map(({ total }) => total)
+    );
     const resultado: TotaisOrcamentoCalculado = {
       ordemServicoId: id,
       valorTotalServicos: totais.getValorTotalServicos().toNumber(),
@@ -165,17 +200,14 @@ export class ListarServicosInsumosNaOsUseCase {
       valorTotalGeral: totais.getValorTotalGeral().toNumber(),
     };
 
-    if (data.pecas && data.pecas.length > 0) {
-      await this.osPecaRepository.replaceAll(
-        id,
-        data.pecas.map((p) => ({
-          id_peca: p.id_peca,
-          quantidade: p.quantidade,
-          preco_unitario: p.preco_unitario,
-          valor_total: p.quantidade * p.preco_unitario,
-        }))
-      );
-    }
+    await this.osServicoRepository.replaceAll(
+      id,
+      servicosCalculados.map(({ total: _total, ...item }) => item)
+    );
+    await this.osPecaRepository.replaceAll(
+      id,
+      pecasCalculadas.map(({ total: _total, ...item }) => item)
+    );
 
     await this.emissor.emitir(
       new OrcamentoCalculado(

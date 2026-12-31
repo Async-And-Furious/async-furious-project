@@ -111,6 +111,8 @@ describe('OS Use Cases', () => {
       replaceAll: jest.fn(),
       findByOrdemServicoId: jest.fn(),
     } as jest.Mocked<IOsPecaRepository>;
+    mockOsServicoRepository.findByOrdemServicoId.mockResolvedValue([]);
+    mockOsPecaRepository.findByOrdemServicoId.mockResolvedValue([]);
     mockBarramento = {
       emitir: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<EmissorEventos>;
@@ -199,72 +201,98 @@ describe('OS Use Cases', () => {
 
   describe('ListarServicosInsumosNaOsUseCase', () => {
     const criarUseCase = () =>
-      new ListarServicosInsumosNaOsUseCase(mockOsRepository, mockOsPecaRepository, mockBarramento);
+      new ListarServicosInsumosNaOsUseCase(
+        mockOsRepository,
+        mockOsServicoRepository,
+        mockOsPecaRepository,
+        mockServicoRepository,
+        mockPecaInsumoRepository,
+        mockBarramento
+      );
 
-    it('deve emitir OrcamentoCalculado com os três totais e retorná-los (sem Orcamento)', async () => {
+    it('calcula totais usando itens persistidos e preços atuais do catálogo, ignorando valores do request', async () => {
       mockOsRepository.findOne.mockResolvedValue(makeOs({ status: 'UNDER_DIAGNOSIS' }));
+      mockOsServicoRepository.findByOrdemServicoId.mockResolvedValue([
+        { id_servico: 'srv-1', quantidade: 2 } as never,
+      ]);
+      mockOsPecaRepository.findByOrdemServicoId.mockResolvedValue([
+        { id_peca: 'peca-1', quantidade: 2 } as never,
+      ]);
+      mockServicoRepository.findOne.mockResolvedValue({ preco: 80 } as never);
+      mockPecaInsumoRepository.findOne.mockResolvedValue({ preco: 250 } as never);
 
       const result = await criarUseCase().execute('os-1', {
-        valor_total_servicos: 450,
-        valor_total_pecas: 320.5,
+        valor_total_servicos: 1,
+        valor_total_pecas: 1,
+        pecas: [{ id_peca: 'peca-1', quantidade: 999, preco_unitario: 0.01 }],
       });
 
       expect(result).toEqual({
         ordemServicoId: 'os-1',
-        valorTotalServicos: 450,
-        valorTotalPecas: 320.5,
-        valorTotalGeral: 770.5,
+        valorTotalServicos: 160,
+        valorTotalPecas: 500,
+        valorTotalGeral: 660,
       });
-      expect(result).not.toHaveProperty('status');
+      expect(mockOsServicoRepository.replaceAll).toHaveBeenCalledWith('os-1', [
+        { id_servico: 'srv-1', quantidade: 2, preco_unitario: 80, valor_total: 160 },
+      ]);
+      expect(mockOsPecaRepository.replaceAll).toHaveBeenCalledWith('os-1', [
+        { id_peca: 'peca-1', quantidade: 2, preco_unitario: 250, valor_total: 500 },
+      ]);
       expect(mockBarramento.emitir).toHaveBeenCalledTimes(1);
       const evento = mockBarramento.emitir.mock.calls[0][0] as OrcamentoCalculado;
       expect(evento).toBeInstanceOf(OrcamentoCalculado);
       expect(evento).toMatchObject({
         ordemServicoId: 'os-1',
-        valorTotalServicos: 450,
-        valorTotalPecas: 320.5,
-        valorTotalGeral: 770.5,
+        valorTotalServicos: 160,
+        valorTotalPecas: 500,
+        valorTotalGeral: 660,
       });
     });
 
-    it('soma sem erro de ponto flutuante (0.1 + 0.2)', async () => {
+    it('não aceita totais enviados no request como fonte do orçamento', async () => {
       mockOsRepository.findOne.mockResolvedValue(makeOs({ status: 'UNDER_DIAGNOSIS' }));
-
       const result = await criarUseCase().execute('os-1', {
         valor_total_servicos: 0.1,
         valor_total_pecas: 0.2,
       });
-
-      expect(result.valorTotalGeral).toBe(0.3);
+      expect(result).toMatchObject({
+        valorTotalServicos: 0,
+        valorTotalPecas: 0,
+        valorTotalGeral: 0,
+      });
+      expect(mockOsPecaRepository.replaceAll).toHaveBeenCalledWith('os-1', []);
     });
 
-    it('persiste OsPeca antes de publicar quando há peças', async () => {
+    it('preserva precisão decimal ao multiplicar preço de catálogo por quantidade', async () => {
       mockOsRepository.findOne.mockResolvedValue(makeOs({ status: 'UNDER_DIAGNOSIS' }));
+      mockOsPecaRepository.findByOrdemServicoId.mockResolvedValue([
+        { id_peca: 'peca-fracionada', quantidade: 3 } as never,
+      ]);
+      mockPecaInsumoRepository.findOne.mockResolvedValue({ preco: 0.1 } as never);
 
-      await criarUseCase().execute('os-1', {
-        valor_total_servicos: 100,
-        valor_total_pecas: 150,
-        pecas: [{ id_peca: 'peca-1', quantidade: 2, preco_unitario: 75 }],
+      const result = await criarUseCase().execute('os-1', {
+        valor_total_servicos: 900,
+        valor_total_pecas: 900,
       });
 
+      expect(result.valorTotalPecas).toBe(0.3);
+      expect(result.valorTotalGeral).toBe(0.3);
       expect(mockOsPecaRepository.replaceAll).toHaveBeenCalledWith('os-1', [
-        { id_peca: 'peca-1', quantidade: 2, preco_unitario: 75, valor_total: 150 },
+        { id_peca: 'peca-fracionada', quantidade: 3, preco_unitario: 0.1, valor_total: 0.3 },
       ]);
-      expect(mockBarramento.emitir).toHaveBeenCalledTimes(1);
     });
 
-    it('valor negativo é rejeitado antes de gravar OsPeca ou publicar', async () => {
+    it('ignora total negativo enviado pelo cliente', async () => {
       mockOsRepository.findOne.mockResolvedValue(makeOs({ status: 'UNDER_DIAGNOSIS' }));
 
-      await expect(
-        criarUseCase().execute('os-1', {
-          valor_total_servicos: -1,
-          valor_total_pecas: 0,
-          pecas: [{ id_peca: 'peca-1', quantidade: 1, preco_unitario: 10 }],
-        })
-      ).rejects.toThrow('negativos');
-      expect(mockOsPecaRepository.replaceAll).not.toHaveBeenCalled();
-      expect(mockBarramento.emitir).not.toHaveBeenCalled();
+      const result = await criarUseCase().execute('os-1', {
+        valor_total_servicos: -1,
+        valor_total_pecas: 0,
+      });
+      expect(result.valorTotalServicos).toBe(0);
+      expect(mockOsPecaRepository.replaceAll).toHaveBeenCalledWith('os-1', []);
+      expect(mockBarramento.emitir).toHaveBeenCalledTimes(1);
     });
 
     it.each<OSStatus>(['RECEIVED', 'AWAITING_APPROVAL', 'IN_PROGRESS'])(
