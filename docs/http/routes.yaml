@@ -362,13 +362,23 @@
   allowed_status:
   - 200
   - 201
-  - 400
-  - 404
   - 409
   mutating: true
   mock_body:
-    veiculoId: '{{veiculo_id}}'
-    clienteId: '{{cliente_id}}'
+    cliente:
+      nome: Matrix Smoke Customer
+      email: matrix-smoke@example.invalid
+      telefone: '5555550100'
+      documento: '{{customer_cpf}}'
+      tipoDocumento: CPF
+    veiculo:
+      placa: MTRX378
+      marca: Toyota
+      modelo: Corolla
+      ano: 2022
+      cor: Prata
+    servicos: []
+    pecas: []
     descricao: Collection smoke order
 - id: route-032
   method: GET

@@ -99,8 +99,22 @@ Content-Type: application/json
 Authorization: Bearer {{recepToken}}
 
 {
-  "veiculoId": "{{veiculoId}}",
-  "clienteId": "{{clienteId}}",
+  "cliente": {
+    "nome": "Cliente Teste",
+    "email": "cliente@teste.com",
+    "telefone": "5555550100",
+    "documento": "{{customer_cpf}}",
+    "tipoDocumento": "CPF"
+  },
+  "veiculo": {
+    "placa": "MTRX378",
+    "marca": "Toyota",
+    "modelo": "Corolla",
+    "ano": 2022,
+    "cor": "Prata"
+  },
+  "servicos": [],
+  "pecas": [],
   "descricao": "Alinhamento e balanceamento"
 }
 

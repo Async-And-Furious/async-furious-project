@@ -37,6 +37,7 @@ jobs:
           printf 'BASE_URL=%s\nCUSTOMER_AUTH_URL=%s/auth\n' "$endpoint" "$endpoint" >> "$GITHUB_ENV"
       - name: Run non-destructive authenticated route matrix
         env:
+          TARGET: ${{ inputs.target }}
           CUSTOMER_CPF: ${{ secrets.SEEDED_CPF }}
           ADMIN_EMAIL: ${{ secrets.SEED_ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
