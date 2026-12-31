@@ -2,8 +2,8 @@ import dotenv from 'dotenv';
 import { Prisma, PrismaClient, TaxIdType, SOStatus } from '@prisma/client';
 import { cpf } from 'cpf-cnpj-validator';
 import * as bcrypt from 'bcrypt';
-import { createHash } from 'crypto';
 import { writeFile } from 'fs/promises';
+import { stableSeedId } from './stable-seed-id';
 
 dotenv.config();
 
@@ -19,11 +19,6 @@ function requiredEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`${name} must be set`);
   return value;
-}
-
-function stableSeedId(value: string): string {
-  const hash = createHash('sha256').update(value).digest('hex');
-  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`;
 }
 
 const email = requiredEnv('SEED_ADMIN_EMAIL');
@@ -682,6 +677,7 @@ async function seedPecasInsumos(db: SeedClient): Promise<void> {
 type OrderTemplate = {
   descricao: string;
   status: SOStatus;
+  billingDemoKey?: string;
 };
 
 type SeedOrder = Awaited<ReturnType<SeedClient['ordemServico']['create']>>;
@@ -718,7 +714,7 @@ async function findOrCreateOrdem(
   try {
     const os = await db.ordemServico.create({
       data: {
-        id: stableSeedId(`${veiculoId}:${template.descricao}`),
+        id: stableSeedId(template.billingDemoKey ?? `${veiculoId}:${template.descricao}`),
         id_veiculo: veiculoId,
         id_cliente: clienteId,
         status: template.status,
@@ -756,6 +752,7 @@ async function seedOrdensServico(db: SeedClient, clienteIds: string[]): Promise<
     {
       descricao: 'Falha no sistema de freios — pastilhas desgastadas',
       status: SOStatus.AWAITING_APPROVAL,
+      billingDemoKey: 'billing-demo:pending-budget',
     },
     {
       descricao: 'Revisão dos 30.000 km',
@@ -772,6 +769,7 @@ async function seedOrdensServico(db: SeedClient, clienteIds: string[]): Promise<
     {
       descricao: 'Diagnóstico eletrônico — luz de injeção acesa',
       status: SOStatus.AWAITING_APPROVAL,
+      billingDemoKey: 'billing-demo:pending-payment',
     },
     {
       descricao: 'Troca de bateria e verificação elétrica',
