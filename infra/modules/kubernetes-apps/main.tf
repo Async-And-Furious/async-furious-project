@@ -114,17 +114,17 @@ resource "kubectl_manifest" "configmap" {
 
 resource "kubectl_manifest" "secret" {
   yaml_body = templatefile("${var.k8s_manifests_path}/config/secret.yaml", {
-    jwt_secret          = var.jwt_secret
-    db_password         = var.db_password
-    jwt_public_key      = var.jwt_public_key
-    webhook_secret      = var.webhook_secret
-    database_url        = var.enable_local_database ? "postgresql://${var.db_user}:${var.db_password}@postgres-service:5432/${var.db_name}?schema=public" : var.database_url
-    db_host             = var.enable_local_database ? "postgres-service" : ""
-    db_port             = "5432"
-    db_name             = var.db_name
-    db_user             = var.db_user
-    db_sslmode          = var.enable_local_database ? "disable" : "require"
-    seed_admin_email    = var.seed_admin_email
+    jwt_secret                  = var.jwt_secret
+    db_password                 = var.db_password
+    jwt_public_key              = var.jwt_public_key
+    webhook_secret              = var.webhook_secret
+    database_url                = var.enable_local_database ? "postgresql://${var.db_user}:${var.db_password}@postgres-service:5432/${var.db_name}?schema=public" : var.database_url
+    db_host                     = var.enable_local_database ? "postgres-service" : ""
+    db_port                     = "5432"
+    db_name                     = var.db_name
+    db_user                     = var.db_user
+    db_sslmode                  = var.enable_local_database ? "disable" : "require"
+    seed_admin_email            = var.seed_admin_email
     seed_admin_password         = var.seed_admin_password
     seed_recepcionista_password = var.seed_recepcionista_password
     seed_mecanico_password      = var.seed_mecanico_password

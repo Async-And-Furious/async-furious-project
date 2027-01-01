@@ -33,6 +33,9 @@ jobs:
         with:
           terraform_version: "~> 1.6"
 
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
       - name: Terraform Init
         working-directory: infra/environments/local
         run: terraform init
