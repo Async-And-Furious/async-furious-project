@@ -25,6 +25,7 @@ test/
 docs/
 scripts/
 !scripts/seed.ts
+!scripts/stable-seed-id.ts
 .eslintignore
 .prettierignore
 README*.md
