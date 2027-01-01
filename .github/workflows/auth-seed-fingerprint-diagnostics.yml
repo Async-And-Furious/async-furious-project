@@ -130,7 +130,7 @@ jobs:
           (async () => { try {
             const url = new URL(process.env.DATABASE_URL);
             const normalized = [url.hostname, url.port || "5432", url.pathname.slice(1), url.searchParams.get("schema") || "public"].join("|");
-            const rows = await db.$queryRaw(Prisma.sql`SELECT current_database() AS db, current_schema() AS schema, EXISTS (SELECT 1 FROM "Cliente" WHERE "documento" = ${process.env.SEEDED_CPF} AND "tipo_documento" = 'CPF' AND "ativo" = true) AS active`);
+            const rows = await db.$queryRaw(Prisma.sql`SELECT current_database() AS db, current_schema() AS schema, EXISTS (SELECT 1 FROM "Cliente" WHERE "documento" = ${process.env.SEEDED_CPF} AND "tipo_documento" = ${"CPF"} AND "ativo" = true) AS active`);
             console.log(JSON.stringify({ active: Boolean(rows[0].active), dbFingerprint: crypto.createHash("sha256").update(normalized).digest("hex"), schemaFingerprint: crypto.createHash("sha256").update(`${rows[0].db}|${rows[0].schema}`).digest("hex") }));
           } catch (error) { console.log(JSON.stringify({ active: false, queryError: error?.name || "UnknownError", queryCode: error?.code || "unknown" })); } finally { await db.$disconnect(); } })();
           ')
