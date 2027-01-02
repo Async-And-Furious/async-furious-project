@@ -41,7 +41,7 @@ chave de estado Terraform e por nome de recurso.
 |---|---|---|
 | VPC | `tc3-vpc-<env>` | `repo-k8s-infra/modules/vpc/main.tf:6` |
 | Cluster EKS | `tc3-eks-<env>` | `repo-k8s-infra/modules/eks/main.tf:39` |
-| Repositório ECR | `tc3-app-<env>` | `repo-k8s-infra/modules/ecr/main.tf:2` |
+| Repositórios ECR | `tc3-os-<env>`, `tc3-billing-<env>`, `tc3-execucao-<env>` | `ecr_service_names` em `repo-k8s-infra/variables.tf`; nomes em `repo-k8s-infra/modules/ecr/main.tf` |
 | ALB interno | `tc3-<env>-internal` | `repo-k8s-infra/modules/alb/main.tf:28` |
 | Target group | `tc3-<env>-app` | `repo-k8s-infra/modules/alb/main.tf:37` |
 | Instância RDS | `tc3-db-<env>` | `repo-db-infra/modules/rds/main.tf:65` |
@@ -174,9 +174,19 @@ aws eks wait cluster-active --region us-east-2 --name tc3-eks-hml
 
 ## 6. Registry: ECR
 
-Repositório `tc3-app-<env>` com `image_tag_mutability = IMMUTABLE` e
-`scan_on_push = true`. Política de ciclo de vida expira imagens sem tag após 7
-dias (`repo-k8s-infra/modules/ecr/main.tf`).
+O código Terraform declara os repositórios `tc3-os-<env>`,
+`tc3-billing-<env>` e `tc3-execucao-<env>` por ambiente, com
+`image_tag_mutability = IMMUTABLE` e `scan_on_push = true`. Política de ciclo de
+vida expira imagens sem tag após 7 dias (`repo-k8s-infra/variables.tf` e
+`repo-k8s-infra/modules/ecr/main.tf`).
+Isso descreve o código-fonte, não confirma migração nem estado físico dos
+repositórios. Conforme ADR-0020, mover imagens requer cópia/retag manual,
+revisão do plano e aprovação antes do `terraform apply`.
+
+O `deploy-eks.yml` usa `ECR_REPOSITORY`; `cleanup-eks.yml` prefere a variável
+opcional `ECR_REPOSITORY_OVERRIDE` e, na ausência dela, usa o mesmo
+`ECR_REPOSITORY`. A limpeza de imagens em produção exige
+`ECR_CLEANUP_OWNED=true` e não remove o repositório.
 
 A imutabilidade da tag é intencional e o pipeline foi escrito em torno dela: a
 tag é o SHA do commit, e o job de build primeiro verifica se a imagem já existe
@@ -276,9 +286,9 @@ para contas AWS Academy, que não é o caminho em uso: as variáveis
 produção, com o `AWS_SESSION_TOKEN` vazio) e "Allow HML runner to reach
 Academy EKS" no `deploy-eks.yml`. Com
 `aws_academy`/`academy_mode` em `false` (como o `README.md` da raiz orienta),
-esses ramos ficam inativos. Uma consequência prática: o ECR de HML só é criado
-com `force_delete = true` quando `aws_academy` é verdadeiro, então na conta
-pessoal destruir HML exige esvaziar o repositório de imagens antes.
+esses ramos ficam inativos. Uma consequência prática: os repositórios ECR de
+HML só usam `force_delete = true` quando `aws_academy` é verdadeiro, então na
+conta pessoal destruir HML exige esvaziar os repositórios de imagens antes.
 
 ## 11. Ordem de provisionamento
 

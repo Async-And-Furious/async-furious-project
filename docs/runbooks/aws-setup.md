@@ -63,14 +63,14 @@ Academy (`academy_mode`), que deve ficar desligado.
 | Nome | Padrão | Observação |
 |---|---|---|
 | `AWS_REGION` | `us-east-1` | |
-| `ECR_REPOSITORY` | nenhum | obrigatória; o preflight falha sem ela |
+| `ECR_REPOSITORY` | nenhum | obrigatória para deploy; cleanup usa esse valor sem override e, em PROD, falha antes de limpar se ambos estiverem vazios |
 | `EKS_CLUSTER_NAME` | nenhum | `tc3-eks-hml` ou `tc3-eks-prod` |
 | `K8S_NAMESPACE` | `async-furious` | |
 | `JWT_ISSUER` | nenhum | `repo-auth-serverless`, travado por validação no Terraform da borda |
 | `JWT_AUDIENCE` | nenhum | `async-furious-project`, idem |
 | `JWT_PUBLIC_KEY_PARAMETER_NAME` | nenhum | nome do parâmetro SSM publicado por `repo-auth-serverless` |
-| `ECR_REPOSITORY_OVERRIDE` | `tc3-app-<env>` | apenas `cleanup-eks.yml` |
-| `ECR_CLEANUP_OWNED` | nenhum | apenas `cleanup-eks.yml`; a limpeza de imagens em produção é recusada se não for `true` |
+| `ECR_REPOSITORY_OVERRIDE` | nenhum | opcional; substitui `ECR_REPOSITORY` apenas no `cleanup-eks.yml` |
+| `ECR_CLEANUP_OWNED` | nenhum | `cleanup-eks.yml`; a limpeza de imagens em produção é recusada antes do cleanup se não for `true` |
 | `NEW_RELIC_APP_NAME` | nenhum | nome da aplicação no APM, por ambiente |
 | `SEEDED_*_ID`, `WEBHOOK_SECRET_FINGERPRINT` | nenhum | apenas `protected-route-matrix.yml` |
 
