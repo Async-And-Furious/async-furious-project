@@ -64,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment == 'prod' && 'production' || 'hml' }}
     env:
-      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY_OVERRIDE || format('tc3-app-{0}', inputs.environment) }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY_OVERRIDE || vars.ECR_REPOSITORY }}
     steps:
       - name: Check out repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -82,6 +82,10 @@ jobs:
           [[ "$OPERATION" == 'destroy-plan' || "$OPERATION" == 'destroy' ]] || { echo 'Unsupported cleanup operation.' >&2; exit 1; }
           expected_confirmation="DESTROY ${TARGET_ENVIRONMENT^^}"
           [[ "$OPERATION" != 'destroy' || "$CONFIRM" == "$expected_confirmation" ]] || { echo "Destroy requires exact confirmation: $expected_confirmation" >&2; exit 1; }
+          if [[ "$TARGET_ENVIRONMENT" == 'prod' && "$OPERATION" == 'destroy' ]]; then
+            test -n "$ECR_REPOSITORY" || { echo 'ECR_REPOSITORY is required for production cleanup.' >&2; exit 1; }
+            [[ "$ECR_CLEANUP_OWNED" == 'true' ]] || { echo 'Production ECR cleanup is disabled unless this workflow owns the repository.' >&2; exit 1; }
+          fi
       - name: Configure AWS Academy credentials
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         if: ${{ inputs.aws_academy == true }}
@@ -206,16 +210,15 @@ jobs:
         if: ${{ inputs.environment == 'prod' && inputs.operation == 'destroy' }}
         run: |
           set -euo pipefail
-          test -n "$ECR_REPOSITORY" || { echo 'ECR_REPOSITORY is required for production cleanup.' >&2; exit 1; }
           error_file=$(mktemp)
           trap 'rm -f "$error_file"' EXIT
           if ! aws ecr describe-repositories --repository-names "$ECR_REPOSITORY" >/dev/null 2>"$error_file"; then
             error=$(<"$error_file")
             [[ "$error" == *RepositoryNotFoundException* ]] || { printf '%s\n' "$error" >&2; exit 1; }
+            echo '::warning::Production ECR repository is absent; nothing to remove.'
             echo 'Production ECR repository is absent; nothing to remove.' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          [[ "$ECR_CLEANUP_OWNED" == 'true' ]] || { echo 'Production ECR cleanup is disabled unless this workflow owns the repository.' >&2; exit 1; }
           image_tags=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --filter tagStatus=TAGGED --query 'imageDetails[].imageTags[]' --output text | tr '\t' '\n' | awk '/^[0-9a-f]{40}$/')
           if [[ -n "$image_tags" ]]; then
             while IFS= read -r tag; do
